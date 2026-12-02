@@ -14,9 +14,11 @@ typedef struct {
     char status[16];       /* "Hemat", "Normal", "Boros" */
 } LogBBM;
 
-/* Deklarasi fungsi (minimal 4 fungsi di luar main) */
+/* Deklarasi fungsi */
 void muat_data_contoh(LogBBM data[], int *jumlah);
 void perbarui_analisis(LogBBM data[], int jumlah, double *rata_efisiensi, long *total_biaya, double *total_jarak);
+int generate_id_otomatis(const LogBBM data[], int jumlah);
+long baca_tanggal_valid(const char *prompt);
 int tambah_data(LogBBM data[], int *jumlah, int kapasitas);
 void tampilkan_data(const LogBBM data[], int jumlah);
 void urutkan_data(LogBBM data[], int jumlah);
@@ -29,6 +31,7 @@ int main(void) {
     int jumlah_data = 0;
     int pilihan;
 
+    /* Aktifkan baris di bawah jika ingin langsung memuat 5 data contoh saat awal program */
     muat_data_contoh(daftar_log, &jumlah_data);
 
     do {
@@ -50,21 +53,21 @@ int main(void) {
                 break;
             case 2:
                 if (jumlah_data == 0) {
-                    printf("Belum ada data untuk ditampilkan.\n");
+                    printf("Belum ada data yang dimasukan\n");
                 } else {
                     tampilkan_data(daftar_log, jumlah_data);
                 }
                 break;
             case 3:
                 if (jumlah_data == 0) {
-                    printf("Belum ada data untuk diurutkan.\n");
+                    printf("Belum ada data yang dimasukan\n");
                 } else {
                     urutkan_data(daftar_log, jumlah_data);
                 }
                 break;
             case 4:
                 if (jumlah_data == 0) {
-                    printf("Belum ada data untuk dicari.\n");
+                    printf("Belum ada data yang dimasukan\n");
                 } else {
                     cari_data(daftar_log, jumlah_data);
                 }
@@ -78,8 +81,15 @@ int main(void) {
     return 0;
 }
 
-/* 1. Memuat minimal 5 data contoh awal */
+/* Memuat minimal 5 data contoh awal */
 void muat_data_contoh(LogBBM data[], int *jumlah) {
+    LogBBM awal[5] = {
+        {101, 20261110, "Pertalite", 2.50, 25000, 110.0, 0.0, "Normal"},
+        {102, 20261113, "Pertamax",  2.20, 28000, 108.0, 0.0, "Normal"},
+        {103, 20261116, "Pertalite", 3.00, 30000, 114.0, 0.0, "Normal"},
+        {104, 20261119, "Pertamax",  2.00, 25500, 102.0, 0.0, "Normal"},
+        {105, 20261122, "Pertalite", 2.80, 28000,  98.0, 0.0, "Normal"}
+    };
 
     int i;
     for (i = 0; i < 5; i++) {
@@ -94,7 +104,7 @@ void muat_data_contoh(LogBBM data[], int *jumlah) {
     perbarui_analisis(data, *jumlah, &rata, &total_biaya, &total_jarak);
 }
 
-/* 2. Pengolahan data bermakna: rata-rata km/L, total biaya/jarak, & status efisiensi */
+/* Pengolahan data bermakna: rata-rata km/L, total biaya/jarak, & status efisiensi */
 void perbarui_analisis(LogBBM data[], int jumlah, double *rata_efisiensi, long *total_biaya, double *total_jarak) {
     int i;
     double sum_rasio = 0.0;
@@ -125,15 +135,52 @@ void perbarui_analisis(LogBBM data[], int jumlah, double *rata_efisiensi, long *
     }
 }
 
-/* 3. Tambah data baru dengan validasi rentang */
+/* Menghasilkan ID baru secara otomatis berdasarkan ID terbesar yang ada */
+int generate_id_otomatis(const LogBBM data[], int jumlah) {
+    int max_id = 100;
+    int i;
+    for (i = 0; i < jumlah; i++) {
+        if (data[i].id > max_id) {
+            max_id = data[i].id;
+        }
+    }
+    return max_id + 1;
+}
+
+/* Validasi tanggal format YYYYMMDD: bulan 1..12 dan hari 1..31 */
+long baca_tanggal_valid(const char *prompt) {
+    long tgl;
+    int tahun, bulan, hari;
+
+    while (1) {
+        printf("%s", prompt);
+        if (scanf("%ld", &tgl) == 1) {
+            tahun = (int)(tgl / 10000);
+            bulan = (int)((tgl / 100) % 100);
+            hari  = (int)(tgl % 100);
+
+            if (tahun >= 2000 && bulan >= 1 && bulan <= 12 && hari >= 1 && hari <= 31) {
+                return tgl;
+            }
+            printf("Tanggal tidak valid. Pastikan format YYYYMMDD, bulan 01-12, dan hari 01-31.\n");
+        } else {
+            printf("Input harus berupa angka format YYYYMMDD.\n");
+            while (getchar() != '\n') {
+                /* bersihkan buffer input */
+            }
+        }
+    }
+}
+
+/* Tambah data baru dengan ID otomatis & validasi input */
 int tambah_data(LogBBM data[], int *jumlah, int kapasitas) {
     if (*jumlah >= kapasitas) {
         return 0;
     }
 
     LogBBM baru;
-    baru.id = (int)baca_double_min("Masukkan ID Log (min 1): ", 1.0);
-    baru.tanggal = (long)baca_double_min("Masukkan Tanggal (YYYYMMDD, misal 20261125): ", 20000101.0);
+    baru.id = generate_id_otomatis(data, *jumlah);
+    baru.tanggal = baca_tanggal_valid("Masukkan Tanggal (YYYYMMDD, misal 20261125): ");
 
     printf("Masukkan Jenis BBM (misal Pertalite / Pertamax): ");
     scanf(" %19s", baru.jenis_bbm);
@@ -150,12 +197,18 @@ int tambah_data(LogBBM data[], int *jumlah, int kapasitas) {
     double total_jarak;
     perbarui_analisis(data, *jumlah, &rata, &total_biaya, &total_jarak);
 
-    printf("Data berhasil ditambahkan (%.2f km/L).\n", data[*jumlah - 1].km_per_liter);
+    printf("Data berhasil ditambahkan dengan ID %d (%.2f km/L).\n",
+           data[*jumlah - 1].id, data[*jumlah - 1].km_per_liter);
     return 1;
 }
 
-/* 4. Tampilkan seluruh data beserta ringkasan analisis */
+/* Tampilkan seluruh data beserta ringkasan analisis */
 void tampilkan_data(const LogBBM data[], int jumlah) {
+    if (jumlah == 0) {
+        printf("belum ada data yang dimasukan\n");
+        return;
+    }
+
     LogBBM salinan[MAX_DATA];
     int i;
     for (i = 0; i < jumlah; i++) {
@@ -183,7 +236,7 @@ void tampilkan_data(const LogBBM data[], int jumlah) {
     printf("Rata-rata efisiensi: %.2f km/L\n", rata_efisiensi);
 }
 
-/* 5. Sorting mandiri (Selection Sort) berdasarkan biaya atau efisiensi */
+/* Sorting mandiri (Selection Sort) berdasarkan biaya atau efisiensi */
 void urutkan_data(LogBBM data[], int jumlah) {
     int kriteria = baca_int_rentang("Urutkan berdasarkan (1 = Biaya Tertinggi, 2 = Efisiensi km/L Tertinggi): ", 1, 2);
     int i, j, idx_terbaik;
@@ -214,7 +267,7 @@ void urutkan_data(LogBBM data[], int jumlah) {
     tampilkan_data(data, jumlah);
 }
 
-/* 6. Searching mandiri (Linear Search) berdasarkan ID atau Jenis BBM */
+/* Searching mandiri (Linear Search) berdasarkan ID atau Jenis BBM */
 void cari_data(const LogBBM data[], int jumlah) {
     int mode = baca_int_rentang("Cari berdasarkan (1 = ID Log, 2 = Jenis BBM): ", 1, 2);
     int i, ditemukan = 0;
@@ -257,7 +310,7 @@ int baca_int_rentang(const char *prompt, int min, int max) {
         if (scanf("%d", &nilai) == 1 && nilai >= min && nilai <= max) {
             return nilai;
         }
-        printf("Input tidak ngentot. Masukkan angka antara %d hingga %d.\n", min, max);
+        printf("Input tidak valid. Masukkan angka antara %d hingga %d.\n", min, max);
         while (getchar() != '\n') {
             /* bersihkan buffer input */
         }
